@@ -7,10 +7,12 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 struct Sandbox {
     root: PathBuf,
+    runs: AtomicU32,
 }
 
 impl Sandbox {
@@ -31,7 +33,10 @@ impl Sandbox {
             fs::create_dir_all(root.join(dir)).unwrap();
         }
         fs::set_permissions(root.join("run"), fs::Permissions::from_mode(0o700)).unwrap();
-        Self { root }
+        Self {
+            root,
+            runs: AtomicU32::new(0),
+        }
     }
 
     fn home(&self) -> PathBuf {
@@ -47,8 +52,14 @@ impl Sandbox {
         .unwrap()
     }
 
+    /// Runs `program` on a private session bus. Its output goes to files,
+    /// not pipes: a helper the bus started can outlive it with them open,
+    /// and a pipe would then never end. Only the bus's own exit is awaited.
     fn run(&self, program: &Path, args: &[&str]) -> Output {
-        Command::new("dbus-run-session")
+        let n = self.runs.fetch_add(1, Ordering::Relaxed);
+        let out_path = self.root.join(format!("run-{n}.out"));
+        let err_path = self.root.join(format!("run-{n}.err"));
+        let status = Command::new("dbus-run-session")
             .arg("--")
             .arg(program)
             .args(args)
@@ -58,13 +69,23 @@ impl Sandbox {
             .env("XDG_RUNTIME_DIR", self.root.join("run"))
             .env("GSETTINGS_BACKEND", "dconf")
             // Without it GIO starts gvfsd on the private bus, and on
-            // Fedora 45 (gvfs 1.62) its gvfsd-fuse outlives the bus with
-            // this pipe open, so the output never ends.
+            // Fedora 45 (gvfs 1.62) its gvfsd-fuse outlives the bus and
+            // mounts run/gvfs after the sandbox is gone, too late to undo.
             .env("GIO_USE_VFS", "local")
             .env("LC_ALL", "C.UTF-8")
-            .stdin(std::process::Stdio::null())
-            .output()
-            .unwrap()
+            .stdin(Stdio::null())
+            .stdout(fs::File::create(&out_path).unwrap())
+            .stderr(fs::File::create(&err_path).unwrap())
+            .status()
+            .unwrap();
+        let output = Output {
+            status,
+            stdout: fs::read(&out_path).unwrap(),
+            stderr: fs::read(&err_path).unwrap(),
+        };
+        let _ = fs::remove_file(out_path);
+        let _ = fs::remove_file(err_path);
+        output
     }
 
     /// The command as run from a text console: no session bus at all.
@@ -75,7 +96,7 @@ impl Sandbox {
             .env("HOME", self.home())
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("LC_ALL", "C.UTF-8")
-            .stdin(std::process::Stdio::null())
+            .stdin(Stdio::null())
             .output()
             .unwrap();
         (
@@ -105,6 +126,16 @@ impl Sandbox {
 
 impl Drop for Sandbox {
     fn drop(&mut self) {
+        // The session's portals can leave their mounts behind, as in
+        // scripts/check.sh; removing the folder would stop at them.
+        for mount in ["run/doc", "run/gvfs"] {
+            let _ = Command::new("fusermount3")
+                .arg("-u")
+                .arg(self.root.join(mount))
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        }
         let _ = fs::remove_dir_all(&self.root);
     }
 }
