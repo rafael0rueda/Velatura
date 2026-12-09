@@ -725,6 +725,12 @@ msgstr "Opacidad de la barra superior"
 msgid "Opacity"
 msgstr "Opacidad"
 
+msgid "Top Bar Icons in Accent Color"
+msgstr "Iconos de la barra superior en el color de acento"
+
+msgid "Icons in Accent Color"
+msgstr "Iconos en el color de acento"
+
 #, rust-format
 msgid "{on} of {n} themed"
 msgid_plural "{on} of {n} themed"

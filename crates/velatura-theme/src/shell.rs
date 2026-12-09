@@ -115,19 +115,23 @@ impl BarStyle {
     }
 }
 
-/// The Top Bar part's two choices. Opacity is a percentage, 0 to 100.
+/// The Top Bar part's choices. Opacity is a percentage, 0 to 100.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TopBar {
     pub style: BarStyle,
     pub opacity: u8,
+    /// The bar's symbolic icons in the theme's accent, not its text colour.
+    pub accent_icons: bool,
 }
 
 impl Default for TopBar {
-    /// Pills at 60 %, the look the owner's own extension had.
+    /// Pills at 60 %, the look the owner's own extension had, with icons
+    /// in the text colour as the Shell has them.
     fn default() -> Self {
         Self {
             style: BarStyle::Pills,
             opacity: 60,
+            accent_icons: false,
         }
     }
 }
@@ -138,7 +142,7 @@ const BAR: &str = "#panel#panel#panel";
 
 /// Every selector the top bar's stylesheet uses, written without the
 /// extra weight. A test checks each one exists in every supported Shell.
-pub const TOP_BAR_SELECTORS: [&str; 18] = [
+pub const TOP_BAR_SELECTORS: [&str; 20] = [
     "#panel",
     "#panel:overview",
     "#panel .panel-button",
@@ -157,7 +161,15 @@ pub const TOP_BAR_SELECTORS: [&str; 18] = [
     "#panel .panel-button.screen-recording-indicator:hover",
     "#panel .panel-button.screen-sharing-indicator",
     "#panel .panel-button.screen-sharing-indicator:hover",
+    "#panel .panel-button.screen-recording-indicator StIcon",
+    "#panel .panel-button.screen-sharing-indicator StIcon",
 ];
+
+/// Every icon in the top bar's buttons, for accent icons. The Shell's own
+/// stylesheet names none by type, so this is not in the list above: an
+/// icon is an `StIcon` in every version, and other extensions' icons in
+/// the bar are too.
+pub const TOP_BAR_ICONS: &str = "#panel .panel-button StIcon";
 
 /// `color` at `percent` opacity.
 fn alpha(color: Color, percent: u8) -> String {
@@ -175,6 +187,9 @@ fn alpha(color: Color, percent: u8) -> String {
 /// overview, as the Shell has it. As pills, the bar is transparent and
 /// every button, the clock's label for the clock, is a pill of the
 /// theme's surface; hovered and pressed ones are 10 points more opaque.
+/// With accent icons, every icon in the bar takes the theme's accent, which
+/// leaves full-colour pictures as they are; the recording and sharing
+/// indicators keep the colour of their labels.
 pub fn top_bar(theme: &Resolved<'_>, bar: &TopBar) -> String {
     let ui = &theme.colors.ui;
     let opacity = bar.opacity.min(100);
@@ -185,10 +200,15 @@ pub fn top_bar(theme: &Resolved<'_>, bar: &TopBar) -> String {
     );
     let _ = writeln!(
         out,
-        "/* theme {} fingerprint {} top bar {} {opacity} */",
+        "/* theme {} fingerprint {} top bar {} {opacity}{} */",
         theme.label(),
         theme.fingerprint(),
-        bar.style.id()
+        bar.style.id(),
+        if bar.accent_icons {
+            " accent icons"
+        } else {
+            ""
+        }
     );
     let rule = |out: &mut String, selectors: &[&str], body: &str| {
         let selectors: Vec<String> = selectors
@@ -272,6 +292,23 @@ pub fn top_bar(theme: &Resolved<'_>, bar: &TopBar) -> String {
                 );
             }
         }
+    }
+    if bar.accent_icons {
+        rule(
+            &mut out,
+            &[TOP_BAR_ICONS],
+            &format!("color: {};", ui.accent.hex()),
+        );
+        // On their warning colours, the indicators' icons stay as their
+        // labels are; an accent there could be the same red or yellow.
+        rule(
+            &mut out,
+            &[
+                "#panel .panel-button.screen-recording-indicator StIcon",
+                "#panel .panel-button.screen-sharing-indicator StIcon",
+            ],
+            "color: inherit;",
+        );
     }
     out
 }
@@ -710,16 +747,31 @@ mod tests {
         for theme in bundled::themes() {
             let resolved = Resolved::new(&theme, None).unwrap();
             for style in [BarStyle::Bar, BarStyle::Pills] {
-                for opacity in [0, 60, 95, 100, 255] {
-                    let out = top_bar(&resolved, &TopBar { style, opacity });
+                for (opacity, accent_icons) in [
+                    (0, false),
+                    (60, true),
+                    (95, false),
+                    (100, true),
+                    (255, false),
+                ] {
+                    let out = top_bar(
+                        &resolved,
+                        &TopBar {
+                            style,
+                            opacity,
+                            accent_icons,
+                        },
+                    );
                     for line in out.lines().skip(2) {
                         let (selectors, rest) = line.split_once(" { ").expect(line);
                         let body = rest.strip_suffix(" }").expect(line);
                         assert!(!body.contains(['{', '}']), "{line}");
                         for selector in selectors.split(", ") {
-                            let plain = selector.strip_prefix(BAR).expect(selector);
+                            let plain =
+                                format!("#panel{}", selector.strip_prefix(BAR).expect(selector));
                             assert!(
-                                TOP_BAR_SELECTORS.contains(&format!("#panel{plain}").as_str()),
+                                TOP_BAR_SELECTORS.contains(&plain.as_str())
+                                    || plain == TOP_BAR_ICONS,
                                 "{selector}"
                             );
                         }
@@ -730,7 +782,9 @@ mod tests {
                                 matches!(
                                     property,
                                     "background-color" | "box-shadow" | "border-radius"
-                                ),
+                                ) || (accent_icons
+                                    && property == "color"
+                                    && (value == "inherit" || Color::parse(value).is_ok())),
                                 "{line}"
                             );
                             // Never more than fully opaque.
@@ -749,8 +803,10 @@ mod tests {
                 &TopBar {
                     style: BarStyle::Bar,
                     opacity: 75,
+                    accent_icons: false,
                 },
             );
+            assert!(!bar.contains("StIcon"), "icons as the Shell has them");
             let bg = resolved.colors.ui.bg_dim;
             assert!(bar.contains(&format!(
                 "#panel#panel#panel {{ background-color: rgba({}, {}, {}, 0.75); }}",
@@ -769,6 +825,33 @@ mod tests {
             assert!(pills.contains(
                 "#panel#panel#panel, #panel#panel#panel:overview { background-color: transparent; }"
             ));
+            // Accent icons, in either style; the indicators' icons follow
+            // their labels, in a later rule of the same weight.
+            for style in [BarStyle::Bar, BarStyle::Pills] {
+                let out = top_bar(
+                    &resolved,
+                    &TopBar {
+                        style,
+                        accent_icons: true,
+                        ..TopBar::default()
+                    },
+                );
+                let accent = out
+                    .find(&format!(
+                        "#panel#panel#panel .panel-button StIcon {{ color: {}; }}",
+                        resolved.colors.ui.accent.hex()
+                    ))
+                    .expect("the accent rule");
+                let kept = out
+                    .find(
+                        "#panel#panel#panel .panel-button.screen-recording-indicator StIcon, \
+                         #panel#panel#panel .panel-button.screen-sharing-indicator StIcon \
+                         { color: inherit; }",
+                    )
+                    .expect("the indicators' rule");
+                assert!(accent < kept);
+                assert!(out.lines().nth(1).unwrap().ends_with(" accent icons */"));
+            }
         }
     }
 

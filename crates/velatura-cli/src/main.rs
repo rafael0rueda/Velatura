@@ -193,6 +193,7 @@ fn main() -> ExitCode {
         ["top-bar"] => cx.top_bar_show(),
         ["top-bar", "style", style] => cx.top_bar_set(Some(style), None),
         ["top-bar", "opacity", percent] => cx.top_bar_set(None, Some(percent)),
+        ["top-bar", "icons", icons] => cx.top_bar_icons(icons),
         ["extension"] | ["extension", "status"] => cx.extension_show(),
         ["extension", "install"] => cx.extension_install(),
         ["extension", "remove"] => cx.extension_remove(),
@@ -1295,6 +1296,7 @@ They are kept in {}",
         if self.args.json {
             self.emit(json!({"top_bar": {
                 "on": on, "style": bar.style.id(), "opacity": bar.opacity,
+                "accent_icons": bar.accent_icons,
             }}));
             return Ok(OK);
         }
@@ -1302,14 +1304,36 @@ They are kept in {}",
             BarStyle::Bar => "a full bar",
             BarStyle::Pills => "pills",
         };
-        println!("The top bar is drawn as {style}, {}% opaque.", bar.opacity);
+        let icons = if bar.accent_icons {
+            "the accent color"
+        } else {
+            "the text color"
+        };
+        println!(
+            "The top bar is drawn as {style}, {}% opaque, with icons in {icons}.",
+            bar.opacity
+        );
         if !on {
             println!(
                 "The part is off: it is turned on in the app, or named for one apply with --only {}",
                 targets::TOP_BAR
             );
         }
-        println!("To choose: velatura top-bar style bar|pills, velatura top-bar opacity <0-100>");
+        println!(
+            "To choose: velatura top-bar style bar|pills, velatura top-bar opacity <0-100>, velatura top-bar icons accent|text"
+        );
+        Ok(OK)
+    }
+
+    fn top_bar_icons(&self, icons: &str) -> Outcome {
+        let mut bar = engine::top_bar(&self.host)?;
+        bar.accent_icons = match icons {
+            "accent" => true,
+            "text" => false,
+            _ => return Err(usage("the top bar's icons are accent or text")),
+        };
+        engine::set_top_bar(&self.host, bar)?;
+        println!("Chosen. It takes effect with the next apply while the part is on.");
         Ok(OK)
     }
 

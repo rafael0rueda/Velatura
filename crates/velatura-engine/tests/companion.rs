@@ -822,13 +822,15 @@ fn the_top_bar_is_drawn_as_chosen_and_taken_away_once_turned_off() {
     let bar = TopBar {
         style: BarStyle::Bar,
         opacity: 200,
+        accent_icons: false,
     };
     engine::set_top_bar(&host, bar).unwrap();
     assert_eq!(
         engine::top_bar(&host).unwrap(),
         TopBar {
             style: BarStyle::Bar,
-            opacity: 100
+            opacity: 100,
+            accent_icons: false,
         }
     );
     let plan = top_bar_plan(&host, &ApplyOpts::default());
@@ -842,6 +844,34 @@ fn the_top_bar_is_drawn_as_chosen_and_taken_away_once_turned_off() {
     engine::execute(&host, &undo, &[]).unwrap();
     assert_eq!(fs::read_to_string(&css).unwrap(), pills);
     assert_eq!(engine::top_bar(&host).unwrap().style, BarStyle::Bar);
+
+    // Accent icons are kept with the rest, and the next apply adds them.
+    engine::set_top_bar(
+        &host,
+        TopBar {
+            accent_icons: true,
+            ..engine::top_bar(&host).unwrap()
+        },
+    )
+    .unwrap();
+    assert!(engine::top_bar(&host).unwrap().accent_icons);
+    let plan = top_bar_plan(&host, &ApplyOpts::default());
+    assert!(!part(&plan).changes.is_empty());
+    engine::execute(&host, &plan, &[]).unwrap();
+    let accent = fs::read_to_string(&css).unwrap();
+    assert!(accent.contains("top bar bar 100 accent icons"));
+    assert!(accent.contains("#panel#panel#panel .panel-button StIcon { color: #"));
+    engine::set_top_bar(
+        &host,
+        TopBar {
+            accent_icons: false,
+            ..engine::top_bar(&host).unwrap()
+        },
+    )
+    .unwrap();
+    let plan = top_bar_plan(&host, &ApplyOpts::default());
+    engine::execute(&host, &plan, &[]).unwrap();
+    assert_eq!(fs::read_to_string(&css).unwrap(), full);
 
     // Turned off: a scheduled switch leaves the file, an apply by hand
     // takes it away.

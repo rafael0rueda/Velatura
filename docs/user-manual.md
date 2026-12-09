@@ -402,11 +402,13 @@ To turn it on:
 
 ### Extras for your top bar
 
-These parts need the Velatura extension. Tasks and Now Playing are new and came
-after version 0.2.0, so they may not be in your copy yet.
+These parts need the Velatura extension. Tasks, Now Playing and
+**Icons in Accent Color** are new and came after version 0.2.0, so they may not
+be in your copy yet.
 
 - **Top Bar Style** shows the bar as a **Complete Bar** or as separate **Pills**,
-  with an **Opacity** setting for how see-through it is.
+  with an **Opacity** setting for how see-through it is. Turn on
+  **Icons in Accent Color** to show the bar's icons in the theme's accent color.
 - **Tasks** puts a simple checklist to the left of the clock. Select it, type a
   task in **Add task** and press **Enter**. Tick tasks off when they're done.
   Your tasks stay on your computer.
