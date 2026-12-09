@@ -727,6 +727,12 @@ msgstr ""
 msgid "Opacity"
 msgstr ""
 
+msgid "Top Bar Icons in Accent Color"
+msgstr ""
+
+msgid "Icons in Accent Color"
+msgstr ""
+
 #, rust-format
 msgid "{on} of {n} themed"
 msgid_plural "{on} of {n} themed"

@@ -46,7 +46,7 @@ install from source.
 | --- | --- | --- |
 | Style and accent color | GNOME's own settings | Official |
 | Top bar and overview | The User Themes extension, or Velatura's own Shell extension | Unofficial |
-| Top bar style | The bar as one full bar or as a pill per button, as opaque as chosen, through Velatura's extension | Unofficial |
+| Top bar style | The bar as one full bar or as a pill per button, as opaque as chosen, its icons in the accent if chosen, through Velatura's extension | Unofficial |
 | UPS indicator | The watts a UPS draws, in the top bar, read from Network UPS Tools by Velatura's extension | Unofficial |
 | Tasks | A checklist left of the clock in the top bar, shown by Velatura's extension, which keeps the tasks | Unofficial |
 | Now playing | The media player in use, right of the clock in the top bar, with its track and controls, shown by Velatura's extension | Unofficial |

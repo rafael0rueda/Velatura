@@ -2692,9 +2692,10 @@ fn part_row(
     action
 }
 
-/// The Top Bar Style part's two choices: one full bar or a pill per
-/// button, and how opaque. Saved at once; the next apply draws them.
-fn top_bar_rows(ui: &U, page: &Column, bar: TopBar) -> [adw::PreferencesRow; 2] {
+/// The Top Bar Style part's choices: one full bar or a pill per button,
+/// how opaque, and whether its icons take the accent. Saved at once; the
+/// next apply draws them.
+fn top_bar_rows(ui: &U, page: &Column, bar: TopBar) -> [adw::PreferencesRow; 3] {
     let ways = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
         .css_classes(["linked"])
@@ -2769,7 +2770,29 @@ fn top_bar_rows(ui: &U, page: &Column, bar: TopBar) -> [adw::PreferencesRow; 2] 
     });
     let opacity = adw::ActionRow::builder().title(tr("Opacity")).build();
     opacity.add_suffix(&scale);
-    [shape.upcast(), opacity.upcast()]
+
+    let switch = gtk::Switch::builder()
+        .active(bar.accent_icons)
+        .valign(gtk::Align::Center)
+        .build();
+    switch.update_property(&[gtk::accessible::Property::Label(&tr(
+        "Top Bar Icons in Accent Color",
+    ))]);
+    let weak = Rc::downgrade(ui);
+    switch.connect_active_notify(move |switch| {
+        let on = switch.is_active();
+        if let Some(ui) = weak.upgrade() {
+            glib::spawn_future_local(async move {
+                save_top_bar(&ui, move |bar| bar.accent_icons = on).await;
+            });
+        }
+    });
+    let icons = adw::ActionRow::builder()
+        .title(tr("Icons in Accent Color"))
+        .build();
+    icons.add_suffix(&switch);
+    icons.set_activatable_widget(Some(&switch));
+    [shape.upcast(), opacity.upcast(), icons.upcast()]
 }
 
 /// Save a change to the top bar's choices, then show "Apply Changes" if

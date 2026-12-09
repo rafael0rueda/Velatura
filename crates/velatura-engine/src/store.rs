@@ -328,6 +328,10 @@ impl Prefs {
                 .and_then(Value::as_u64)
                 .filter(|o| *o <= 100)
                 .map_or(default.opacity, |o| o as u8),
+            accent_icons: bar
+                .and_then(|b| b.get("accent_icons"))
+                .and_then(Value::as_bool)
+                .unwrap_or(default.accent_icons),
         };
         Ok(Self {
             excluded,
@@ -350,6 +354,7 @@ impl Prefs {
                 "top_bar": {
                     "style": self.top_bar.style.id(),
                     "opacity": self.top_bar.opacity,
+                    "accent_icons": self.top_bar.accent_icons,
                 },
             })),
             0o600,

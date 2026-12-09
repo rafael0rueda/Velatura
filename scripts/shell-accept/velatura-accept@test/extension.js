@@ -9,7 +9,8 @@
 // media player with a pointer of its own, when asked to. And two things the Shell's own
 // stylesheet hides behind `!important`: the background of a menu's
 // separator, an insensitive item, and the fill of the clock's button
-// itself on hover.
+// itself on hover. And the colour of an icon in a top bar button, and of
+// one in the recording indicator, for accent icons.
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
@@ -50,6 +51,14 @@ export default class Probe extends Extension {
         this._clockButton = new St.Bin({style_class: 'panel-button clock-display', opacity: 0});
         this._clockButton.add_style_pseudo_class('hover');
         Main.panel._rightBox.add_child(this._clockButton);
+        // Stand-ins for a button with an icon and for the recording
+        // indicator, which a headless Shell may not show.
+        this._icons = ['panel-button', 'panel-button screen-recording-indicator'].map(style_class => {
+            const button = new St.Bin({style_class, opacity: 0});
+            button.set_child(new St.Icon({icon_name: 'media-record-symbolic'}));
+            Main.panel._rightBox.add_child(button);
+            return button;
+        });
         this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
             try {
                 const node = Main.panel.get_theme_node();
@@ -122,6 +131,8 @@ export default class Probe extends Extension {
                 GLib.file_set_contents(`${out}/top-bar.txt`,
                     `${hexa(node.get_background_color())} ` +
                     `${fill(Main.panel.statusArea.quickSettings)} ${fill(clock)}\n`);
+                GLib.file_set_contents(`${out}/icons.txt`, this._icons.map(
+                    b => hex(b.get_child().get_theme_node().get_foreground_color())).join(' ') + '\n');
                 GLib.file_set_contents(`${out}/hidden.txt`,
                     `${hexa(this._separator.get_theme_node().get_background_color())} ` +
                     `${fill(this._clockButton)}\n`);
@@ -160,6 +171,7 @@ export default class Probe extends Extension {
         GLib.source_remove(this._timer);
         this._toggle.destroy();
         this._separator.destroy();
+        this._icons.forEach(b => b.destroy());
         this._clockButton.destroy();
     }
 }

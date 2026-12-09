@@ -5,7 +5,8 @@
 # settings toggle, are compared with the theme's. A second
 # theme is then applied while the Shell runs, to check that it reloads.
 # Last, through Velatura's own extension, the Top Bar Style part draws
-# the bar as pills and then as a full bar, and is taken away; and the UPS
+# the bar as pills and then as a full bar, then its icons in the accent,
+# and is taken away; and the UPS
 # indicator follows a stand-in for NUT's server on its usual port, which
 # is skipped if something already listens there; and the Tasks checklist
 # copies in kanagawa-shell's list, keeps a task added through its entry,
@@ -81,6 +82,13 @@ env -i HOME="$root/home" PATH="$PATH" XDG_RUNTIME_DIR="$root/run" LC_ALL=C.UTF-8
             read -t 0.5 <> <(:) || true
         done
         echo "FAILED: $2: expected $1, top bar is $(top_bar)"; return 1
+    }
+    wait_icons() { # an icon in a button, one in the recording indicator, label
+        for _ in $(seq 60); do
+            [ "$(cat "$VEL_OUT/icons.txt" 2>/dev/null)" = "$1" ] && { echo "ok: $2: icons are $1"; return 0; }
+            read -t 0.5 <> <(:) || true
+        done
+        echo "FAILED: $2: expected $1, icons are $(cat "$VEL_OUT/icons.txt" 2>/dev/null)"; return 1
     }
     wait_hidden() { # separator background, clock button fill, label
         for _ in $(seq 60); do
@@ -168,9 +176,15 @@ env -i HOME="$root/home" PATH="$PATH" XDG_RUNTIME_DIR="$root/run" LC_ALL=C.UTF-8
     "$BIN" top-bar style bar >/dev/null && "$BIN" top-bar opacity 80 >/dev/null || status=1
     "$BIN" apply aetherius $both --yes >/dev/null || status=1
     wait_bar "#0d101acc #00000000 none" "a full bar at 80 %, the buttons left alone" || status=1
+    wait_icons "#d3d9ee $(cut -d" " -f2 "$VEL_OUT/icons.txt" 2>/dev/null)" "icons in the text colour until chosen" || status=1
+    plain=$(cat "$VEL_OUT/icons.txt")
+    "$BIN" top-bar icons accent >/dev/null || status=1
+    "$BIN" apply aetherius $both --yes >/dev/null || status=1
+    wait_icons "#8493d8 ${plain#* }" "icons in the accent, the recording indicator'"'"'s as they were" || status=1
     # Not turned on in this home, so an apply by hand takes it away.
     "$BIN" apply aetherius --yes >/dev/null || status=1
     wait_bar "#0d101aff #00000000 none" "the bar as the Shell part leaves it, once taken away" || status=1
+    wait_icons "$plain" "the icons as they were, once taken away" || status=1
     kill $shell 2>/dev/null; wait $shell 2>/dev/null
     grep -i -E "velatura.*(error|warn|critical)" "$VEL_OUT/shell4.log" && status=1
 

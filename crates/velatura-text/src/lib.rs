@@ -40,6 +40,7 @@ Usage:
   velatura top-bar                 how the Top Bar Style part draws the top bar
   velatura top-bar style <style>   bar for a full bar, pills for a pill per button
   velatura top-bar opacity <0-100> how opaque, as a percentage
+  velatura top-bar icons <color>   accent or text, the color of the icons in the bar
   velatura extension               whether Velatura's own Shell extension is installed
   velatura extension install       install it for this user; turn it on in the Extensions app
   velatura extension remove        remove the copy Velatura installed
